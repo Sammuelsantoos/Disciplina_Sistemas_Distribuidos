@@ -1,0 +1,11 @@
+[
+  {
+    "event_id": 1001,
+    "match_id": 102,
+    "event_type": "GOL",
+    "description": "Gol de cabeça",
+    "timestamp": 1795453920,
+    "team": "Ceará",
+    "player": null
+  }
+]
