@@ -1,3 +1,5 @@
+"""Módulo de gerenciamento e persistência do histórico de eventos de partidas."""
+
 import json
 import os
 import threading
@@ -8,6 +10,8 @@ from .match_service import MatchService
 
 
 class MatchEvent:
+    """Representa um evento ocorrido durante uma partida."""
+
     def __init__(
         self,
         event_id: int,
@@ -18,6 +22,7 @@ class MatchEvent:
         team: Optional[str] = None,
         player: Optional[str] = None,
     ):
+        """Inicializa uma instância de evento de partida."""
         self.event_id = event_id
         self.match_id = match_id
         self.event_type = event_type
@@ -27,6 +32,7 @@ class MatchEvent:
         self.player = player
 
     def as_dict(self) -> dict:
+        """Retorna os atributos do evento em formato de dicionário."""
         return {
             "event_id": self.event_id,
             "match_id": self.match_id,
@@ -39,9 +45,10 @@ class MatchEvent:
 
 
 class EventService:
-    """Objeto distribuído responsável pelo histórico de eventos."""
+    """Objeto distribuído responsável pelo histórico e persistência de eventos."""
 
     def __init__(self, match_service: MatchService, storage_path: str):
+        """Inicializa o serviço de eventos e carrega os registros salvos."""
         self._match_service = match_service
         self._storage_path = storage_path
         self._events: Dict[int, List[MatchEvent]] = {}
@@ -58,8 +65,8 @@ class EventService:
         team: Optional[str] = None,
         player: Optional[str] = None,
     ) -> MatchEvent:
+        """Valida, registra e persiste um novo evento em uma partida."""
         with self._lock:
-            match = self._match_service.get(match_id)
             if event_id in self._event_ids:
                 raise ValueError(f"Evento {event_id} já está cadastrado.")
             normalized_type = event_type.upper()
@@ -84,11 +91,13 @@ class EventService:
             return event
 
     def list_by_match(self, match_id: int) -> List[MatchEvent]:
+        """Retorna a lista de eventos registrados de uma partida."""
         with self._lock:
             self._match_service.get(match_id)
             return list(self._events.get(match_id, []))
 
     def _load(self) -> None:
+        """Carrega os eventos persistidos em arquivo JSON para a memória."""
         if not os.path.exists(self._storage_path):
             return
         try:
@@ -102,6 +111,7 @@ class EventService:
             return
 
     def _save(self) -> None:
+        """Salva os eventos da memória no arquivo JSON de armazenamento."""
         os.makedirs(os.path.dirname(self._storage_path), exist_ok=True)
         records = [event.as_dict() for events in self._events.values() for event in events]
         with open(self._storage_path, "w", encoding="utf-8") as file:

@@ -1,9 +1,14 @@
+"""Módulo de gerenciamento do estado e placar das partidas."""
+
 import threading
 from typing import Dict, List
 
 
 class Match:
+    """Representa uma partida e o seu placar atual."""
+
     def __init__(self, match_id: int, home_team: str, away_team: str):
+        """Inicializa uma partida com placar zerado."""
         self.match_id = match_id
         self.home_team = home_team
         self.away_team = away_team
@@ -11,6 +16,7 @@ class Match:
         self.away_score = 0
 
     def as_dict(self) -> dict:
+        """Retorna os dados e o placar da partida em formato de dicionário."""
         return {
             "match_id": self.match_id,
             "home_team": self.home_team,
@@ -24,10 +30,12 @@ class MatchService:
     """Objeto distribuído responsável pelo estado das partidas."""
 
     def __init__(self):
+        """Inicializa o repositório em memória e o lock de concorrência."""
         self._matches: Dict[int, Match] = {}
         self._lock = threading.RLock()
 
     def create(self, match_id: int, home_team: str, away_team: str) -> Match:
+        """Valida e cadastra uma nova partida."""
         home_team = home_team.strip()
         away_team = away_team.strip()
         if not home_team or not away_team:
@@ -42,10 +50,12 @@ class MatchService:
             return match
 
     def list(self) -> List[Match]:
+        """Retorna todas as partidas cadastradas."""
         with self._lock:
             return list(self._matches.values())
 
     def get(self, match_id: int) -> Match:
+        """Busca e retorna uma partida pelo seu identificador."""
         with self._lock:
             match = self._matches.get(match_id)
             if match is None:
@@ -53,6 +63,7 @@ class MatchService:
             return match
 
     def add_goal(self, match_id: int, team: str) -> Match:
+        """Incrementa o placar do time informado na partida especificada."""
         with self._lock:
             match = self.get(match_id)
             normalized = team.strip().casefold()

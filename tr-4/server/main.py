@@ -1,8 +1,10 @@
+"""Módulo principal da API REST do Sistema Distribuído de Notificações Esportivas."""
+
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
-from .app.models import (
+from .app.schemas import (
     EventCreate,
     EventResponse,
     MatchCreate,
@@ -21,17 +23,19 @@ app = FastAPI(
 )
 
 match_service = MatchService()
-storage_path = str(Path(__file__).resolve().parent / "data" / "events.json")
-event_service = EventService(match_service, storage_path)
+STORAGE_PATH = str(Path(__file__).resolve().parent / "data" / "events.json")
+event_service = EventService(match_service, STORAGE_PATH)
 notification_service = NotificationService()
 
 
 def model_to_dict(model):
+    """Converte uma instância de modelo Pydantic em dicionário."""
     return model.model_dump() if hasattr(model, "model_dump") else model.dict()
 
 
 @app.get("/", tags=["Informação"])
 def root():
+    """Retorna os metadados básicos e os links principais da API."""
     return {
         "service": "Sports Notification API",
         "documentation": "/docs",
@@ -41,34 +45,42 @@ def root():
 
 @app.get("/health", tags=["Informação"])
 def health():
+    """Verifica e retorna o status de disponibilidade do serviço."""
     return {"status": "ok"}
 
 
 @app.post("/matches", response_model=MatchResponse, status_code=201, tags=["Partidas"])
 def create_match(payload: MatchCreate):
+    """Cadastra uma nova partida e publica uma notificação de criação."""
     try:
         match = match_service.create(payload.match_id, payload.home_team, payload.away_team)
-        notification_service.publish("MATCH_CREATED", f"Partida {payload.match_id}: {payload.home_team} x {payload.away_team}")
+        notification_service.publish(
+            "MATCH_CREATED",
+            f"Partida {payload.match_id}: {payload.home_team} x {payload.away_team}",
+        )
         return match.as_dict()
     except ValueError as error:
-        raise HTTPException(status_code=409, detail=str(error))
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @app.get("/matches", response_model=list[MatchResponse], tags=["Partidas"])
 def list_matches():
+    """Lista todas as partidas cadastradas no sistema."""
     return [match.as_dict() for match in match_service.list()]
 
 
 @app.get("/matches/{match_id}", response_model=MatchResponse, tags=["Partidas"])
 def get_match(match_id: int):
+    """Consulta os detalhes de uma partida específica pelo seu identificador."""
     try:
         return match_service.get(match_id).as_dict()
     except KeyError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @app.get("/matches/{match_id}/score", tags=["Partidas"])
 def get_score(match_id: int):
+    """Retorna o placar atualizado de uma partida específica."""
     try:
         match = match_service.get(match_id)
         return {
@@ -79,11 +91,17 @@ def get_score(match_id: int):
             "away_score": match.away_score,
         }
     except KeyError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
-@app.post("/matches/{match_id}/events", response_model=EventResponse, status_code=201, tags=["Eventos"])
+@app.post(
+        "/matches/{match_id}/events",
+        response_model=EventResponse,
+        status_code=201,
+        tags=["Eventos"]
+)
 def register_event(match_id: int, payload: EventCreate):
+    """Registra um evento em uma partida e emite a notificação correspondente."""
     try:
         event = event_service.register(
             event_id=payload.event_id,
@@ -99,19 +117,21 @@ def register_event(match_id: int, payload: EventCreate):
         )
         return event.as_dict()
     except KeyError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @app.get("/matches/{match_id}/events", response_model=list[EventResponse], tags=["Eventos"])
 def list_events(match_id: int):
+    """Lista o histórico de eventos ocorridos em uma partida específica."""
     try:
         return [event.as_dict() for event in event_service.list_by_match(match_id)]
     except KeyError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @app.get("/notifications", response_model=list[NotificationResponse], tags=["Notificações"])
 def list_notifications():
+    """Retorna todas as notificações emitidas pela API."""
     return notification_service.list()
